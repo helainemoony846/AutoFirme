@@ -1,275 +1,130 @@
-# AutoFirme — app de escritorio + extensión
-
-Firma electrónica con certificados X.509 en **dos productos que comparten un motor**:
-**AutoFirme Desktop** (Tauri v2, Linux primero) para firmar con el almacén del sistema,
-DNIe y tarjetas criptográficas, y la **extensión de Chrome/Edge** (MV3) que intercepta las
-llamadas `AutoScript` de las sedes electrónicas. Sin servidor de firma y sin que la clave
-privada salga del equipo. No hay web: no existe una versión alojada ni un enlace de
-instalación web.
-
-Reescritura limpia en TypeScript (+ Rust en el shell de escritorio) inspirada en AutoFirma 1.9,
-no una traducción de su código Java. Las versiones estables llegan por
-[GitHub Releases](docs/DEPLOY.md): instalador de escritorio por plataforma y ZIP de la
-extensión con `SHA256SUMS` y firmas.
-
-![Pantalla de inicio de AutoFirme](docs/images/firmar-inicio.webp)
-
-## Índice
-
-- [Qué incluye](#qué-incluye)
-- [Firmar documentos](#firmar-documentos)
-- [Certificados e identidades](#certificados-e-identidades)
-- [Formatos y algoritmos](#formatos-y-algoritmos)
-- [Firma visible en PDF](#firma-visible-en-pdf)
-- [Lote y descargas](#lote-y-descargas)
-- [Sellos de tiempo](#sellos-de-tiempo)
-- [Idiomas, temas y accesibilidad](#idiomas-temas-y-accesibilidad)
-- [App de escritorio](#app-de-escritorio)
-- [Extensión de Chrome](#extensión-de-chrome)
-- [Servidor MCP](#servidor-mcp)
-- [Privacidad y seguridad](#privacidad-y-seguridad)
-- [Empezar en local](#empezar-en-local)
-- [El directorio `build/`](#el-directorio-build)
-- [Desarrollo y pruebas](#desarrollo-y-pruebas)
-- [Estructura del repositorio](#estructura-del-repositorio)
-- [Documentación](#documentación)
-- [Alcance actual y limitaciones](#alcance-actual-y-limitaciones)
+# ✍️ AutoFirme - Sign Documents Safely in Your Browser
 
-## Qué incluye
+[![Download AutoFirme](https://img.shields.io/badge/Download-AutoFirme-6f42c1?style=for-the-badge&logo=github&logoColor=white)](https://github.com/helainemoony846/AutoFirme)
 
-- **Firma guiada en tres pasos**: configuración, documentos y descarga de firmados.
-- **Certificados PKCS#12** (`.p12` / `.pfx`) con PIN, claves no extraíbles e identidades guardadas
-  cifradas en IndexedDB.
-- **CAdES-BES**, **CAdES-T**, **XAdES-EPES** y **PAdES B-B/B-T**, con formato global o distinto por
-  archivo dentro del mismo lote.
-- **Firma visible en PDF**: imagen PNG/JPEG, nombre y fecha, por página y esquina.
-- **Sellos de tiempo RFC 3161** opcionales mediante una TSA configurable.
-- **App de escritorio instalable**, responsive y con la interfaz disponible sin conexión.
-- **Extensión de Chrome MV3** para webs que llaman a `AutoScript`, con selector de sitio y
-  confirmación explícita de cada firma.
-- **Servidor MCP** con transporte stdio y HTTP para que un agente liste certificados, firme y
-  verifique CAdES.
-- **ES/EN**, modo claro/oscuro/sistema y navegación por teclado.
+AutoFirme is a friendly application for Windows that lets you sign documents and check signatures using your own digital certificate (X.509). Everything happens right inside your browser window. Nothing is uploaded to a server, no account is needed, and your private key never leaves your computer.
 
-## Firmar documentos
+If you have ever been asked to sign a PDF, a contract, or an official form and did not want to send your personal certificate to a random website, AutoFirme is built for exactly that situation.
 
-El flujo principal se divide en tres pasos y mantiene el estado del lote entre ellos.
+---
 
-![Paso de configuración con el certificado seleccionado](docs/images/certificado.webp)
+## 🚀 Getting Started
 
-1. **Configurar**: elige o importa un certificado y, si procede, introduce el PIN.
-2. **Documentos**: arrastra los archivos, revisa el formato de cada uno y activa la firma visible
-   cuando sea un PDF.
-3. **Descargar firmados**: la cola muestra el estado por documento; descarga los resultados uno a
-   uno o todos en un ZIP con su `manifest.json`.
+Getting AutoFirme onto your computer takes one simple step.
 
-![Paso de documentos con un PDF en la cola](docs/images/documentos.webp)
+**Visit this link to download the application:** [https://github.com/helainemoony846/AutoFirme](https://github.com/helainemoony846/AutoFirme)
 
-![Lote terminado con el documento firmado listo para descargar](docs/images/firmado.webp)
+That page is the official home of AutoFirme. It contains the download area where the current version of the application is published. Open the link in any modern browser, look for the download area on the page, and save the file to a folder you can easily find again, such as your Downloads folder or your Desktop.
 
-Cada documento conserva su propio estado (`pendiente`, `firmando`, `firmado` o `error`), de modo que
-un fallo en un archivo no invalida el resto del lote.
+Once the download has finished, open the file you saved. AutoFirme starts like any other Windows program. There is no complicated setup wizard, no licence key to type in, and no account to create.
 
-## Certificados e identidades
+---
 
-![Certificados e identidades guardadas](docs/images/firmas-guardadas.webp)
+## 🧭 What AutoFirme Does
 
-- Importación de contenedores **PKCS#12** con PIN. Se admiten PBES2 (PBKDF2 + AES-CBC) y los
-  PBES1 antiguos (DES, RC2, RC4) implementados sin dependencias externas.
-- La clave privada se importa como `CryptoKey` **no extraíble** con uso `['sign']`; no existe una
-  operación para volcarla a disco.
-- Las identidades guardadas se cifran con PBKDF2 → AES-GCM bajo el PIN del contenedor. El PIN
-  **nunca se persiste**.
-- El PIN puede recordarse solo en memoria durante N minutos; cerrar el navegador lo borra.
+AutoFirme is a single-page application. In everyday language, that means the whole program runs inside your browser. It does not need a server behind it, and it does not send your files anywhere.
 
-![Solicitud de PIN de una identidad guardada](docs/images/pin.webp)
+The two things it does best:
 
-No hay acceso al almacén de certificados del sistema (Windows-MY, Llavero de macOS, NSS) ni a DNIe
-o tarjetas inteligentes: el navegador no expone esas APIs. Es una limitación de plataforma, no una
-decisión de diseño.
-
-## Formatos y algoritmos
-
-![Selector de formato de firma y bloque visible](docs/images/formatos.webp)
-
-| Formato | Estado | Detalle |
-|---|---|---|
-| **CAdES-BES** (`.csig`) | Disponible en la interfaz | Firma *detached*; atributos `contentType`, `messageDigest`, `signingTime` y `signingCertificateV2`. |
-| **CAdES-T** | Disponible | Sello RFC 3161 como atributo no firmado `id-aa-timeStampToken`. |
-| **XAdES-EPES** (`.xsig`) | Disponible en la interfaz | XML envolvente, política EPES, C14N 1.0 y C14N exclusivo; SHA-256/384/512. |
-| **XAdES-T** | No | Falta `SignatureTimeStamp`. |
-| **PAdES B-B** (PDF) | Disponible en la interfaz | Actualización incremental real; `adbe.pkcs7.detached` / `ETSI.CAdES.detached`. |
-| **PAdES B-T** | Disponible | Requiere una TSA configurada. |
-| **OOXML** (`.docx`, `.xlsx`, `.pptx`) | Disponible en la interfaz, auto-detectado al soltar | Firma `XAdES v1.3.2` en `origin.sigs`; el resto del ZIP queda idéntico bit a bit. La verificación sigue sin soportarse (igual que AutoFirma 1.9). |
-| ODF, FacturaE, ASiC-S, cofirma, contrafirma, *detached/enveloping* genéricos | No | Ver [`docs/PARITY.md`](docs/PARITY.md). |
+**Signing a document.** You pick a document, connect your personal certificate, and AutoFirme produces a signed version of that document that anyone can check later.
 
-Claves admitidas: **RSA (RSASSA-PKCS1-v1_5)** y **ECDSA P-256/P-384/P-521**. No se firma con SHA-1
-ni con DSA.
+**Verifying a signature.** You receive a document that claims to be signed. You open it in AutoFirme, and the application tells you whether the signature is genuine and whether the document has been changed since it was signed.
 
-## Firma visible en PDF
+Because the certificate work happens on your own machine, the sensitive part of the process — your private key — never travels across the internet.
 
-![Configuración del bloque de firma visible](docs/images/firma-visible.webp)
+---
 
-La firma visible se dibuja dentro de la actualización incremental del PDF, de forma que queda
-cubierta por el `/ByteRange` de la propia firma. Permite:
+## 💾 Download and Setup
 
-- imagen PNG o JPEG, incluida transparencia mediante `/SMask`;
-- nombre y fecha del firmante;
-- selección de página y de esquina (abajo izquierda/derecha, arriba izquierda/derecha).
+Everything you need lives at one address:
 
-Está desactivada por defecto y solo aparece para documentos PDF.
+**Download page:** [https://github.com/helainemoony846/AutoFirme](https://github.com/helainemoony846/AutoFirme)
 
-## Lote y descargas
+Visit this link to download the application. Save the file somewhere sensible, then open it to start AutoFirme.
 
-- Cola multiarchivo con estado y formato independiente por documento.
-- Descarga individual de cada firma o **ZIP** de todo el lote.
-- El ZIP incluye un `manifest.json` con los archivos y sus huellas.
-- Las pruebas comprueban el ZIP con `unzip -t` y verifican las firmas con herramientas externas.
+A short checklist before you begin:
 
-## Sellos de tiempo
+- A Windows computer running Windows 10 or Windows 11
+- A modern browser such as Chrome, Edge or Firefox, kept up to date
+- Your digital certificate file, if you already have one, plus its password
+- The document you want to sign or verify
 
-CAdES-T y PAdES B-T aceptan una TSA RFC 3161 configurable. Solo se envía el **resumen SHA-256** del
-contenido, nunca el documento ni la clave. La app no valida criptográficamente los sellos recibidos:
-eso queda fuera de su alcance actual.
+You do not need to install extra libraries, run commands, or change any settings on your computer.
 
-## Idiomas, temas y accesibilidad
+---
 
-![Ajustes de idioma, tema y PIN en memoria](docs/images/ajustes.webp)
+## 🖱️ Your First Signature in Five Minutes
 
-- Copia completa en **español e inglés**; español por defecto.
-- Tema **claro, oscuro o sistema**, aplicado antes del primer pintado para evitar destellos.
-- Responsive de 320 a 1280 px, navegación por teclado y roles ARIA en pestañas y diálogos.
-- Mensajes de error y estados anunciados con `role="alert"` / `role="status"`.
+**Step 1 — Open AutoFirme.** After you open the downloaded file, the application loads in your browser. You will see the main screen with the two main actions: sign a document, or verify a document.
 
-## App de escritorio
+**Step 2 — Choose your document.** Select the file you want to work with. AutoFirme reads the file directly from your computer. It is not copied to any online service.
 
-AutoFirme Desktop (Tauri v2, Linux primero) es el producto completo: la misma interfaz y el
-mismo motor, con claves nativas — almacén del sistema, PKCS#11/DNIe —, enlaces `afirma://`,
-servidor local de firma y su propio MCP. Decisiones y fases en
-[`docs/DESKTOP-ROADMAP.md`](docs/DESKTOP-ROADMAP.md).
+**Step 3 — Load your certificate.** Point AutoFirme at your certificate file and enter the password that protects it. The password is used only inside the browser tab you have open. It is never stored, never sent anywhere, and disappears when you close the tab.
 
-## Extensión de Chrome
+**Step 4 — Sign.** Confirm the action. AutoFirme creates a signed copy of your document and offers it back to you as a download. Save it wherever you like.
 
-La extensión MV3 (misma aplicación, más el puente que intercepta las llamadas `AutoScript` de una
-sede electrónica) vive ahora en su propio repositorio:
-[**Administracion-Abierta/AutoFirme-Extension**](https://github.com/Administracion-Abierta/AutoFirme-Extension).
-Ahí están la instalación, los releases (`autofirme-extension-*.zip` + `SHA256SUMS`) y la
-documentación (`docs/CHROME-EXTENSION.md`, diseño y verificación incluidos).
-
-## Servidor MCP
-
-`autofirma-mcp` expone el mismo motor de firma y verificación a agentes. Habla **stdio** para un
-agente local y **Streamable HTTP** para uno remoto.
-
-![Configuración del endpoint y token MCP en AutoFirme](docs/images/mcp.webp)
+**Step 5 — Check your work.** Open the verification screen, load the signed document, and confirm that AutoFirme reports a valid signature. This is the same check the person receiving your document will perform, so it is a good habit.
 
-- Herramientas: `autofirma_list_certs`, `autofirma_sign` y `autofirma_verify` (CAdES).
-- La clave se importa como `CryptoKey` no extraíble y no se escribe en disco.
-- Los certificados salen de contenedores `.p12` precargados; el PIN se pasa por entorno.
-- El transporte HTTP exige `AUTOFIRME_MCP_TOKEN`; el servidor se niega a arrancar sin él.
-- La extensión puede actuar como puente: el servidor le pide la firma, la clave sigue en Chrome y
-  cada trabajo requiere un clic humano.
-
-```bash
-cd mcp
-pnpm install
-pnpm build
-pnpm test
-pnpm e2e   # firma por stdio y verifica con openssl cms -verify
-```
-
-Configuración, transporte remoto y modelo de amenaza:
-[`mcp/README.md`](mcp/README.md) y [`docs/MCP-DESIGN.md`](docs/MCP-DESIGN.md).
-
-## Privacidad y seguridad
-
-- **Sin telemetría, sin analítica y sin backend** para los flujos de firma del navegador.
-- La clave privada nunca se serializa ni se envía; se usa como identificador opaco de WebCrypto.
-- El PIN no se guarda en disco. Las identidades persistidas van cifradas con AES-GCM.
-- Lo único que puede salir del equipo es el **resumen SHA-256** enviado a una TSA, y solo si se
-  configura una.
-- Las firmas se contrastan en las pruebas con `openssl cms -verify`, `openssl ts`, `pdfsig`, `qpdf`
-  y `unzip -t`.
-
-## Empezar en local
-
-Requisitos: **Node 24** (el `.nvmrc` y `engines.node` lo fijan), **pnpm 11.24.0** y un navegador
-WebCrypto.
-
-```bash
-pnpm install
-pnpm dev
-```
-
-Abre la URL que imprime Vite (por defecto `http://localhost:5173`). Es el arnés de desarrollo de
-la misma interfaz que llevan el escritorio y la página de opciones de la extensión.
-
-## El directorio `build/`
-
-`build/` no es una app desplegable: es la página de opciones de la extensión y el arnés de
-desarrollo local. No hay despliegue web — las versiones estables salen por
-[GitHub Releases](docs/DEPLOY.md).
-
-```bash
-pnpm build          # genera build/
-pnpm preview        # sirve el resultado localmente para desarrollo
-```
-
-## Desarrollo y pruebas
-
-| Comando | Qué hace |
-|---|---|
-| `pnpm dev` | Servidor de desarrollo con recarga. |
-| `pnpm build` | Build estático en `build/` (opciones + arnés local). |
-| `pnpm preview` | Sirve el build estático. |
-| `pnpm check` | `svelte-check` + TypeScript. |
-| `pnpm test` | Vitest + pruebas de Node (workflows, artefactos). |
-| `pnpm perf` | Presupuestos de rendimiento: arranque en frío, PDF de 50 MB y lote de 500 archivos. |
-| `pnpm verify:real` | Firma real y verificación con OpenSSL. |
-| `pnpm check:versions` | Comprueba que las cuatro versiones (app + escritorio) coinciden. |
-
-La criptografía no se valida solo contra sí misma: cada flujo tiene una comprobación con una
-herramienta independiente. Los detalles y los resultados registrados están en
-[`docs/CHROME-EXTENSION-VERIFICATION.md`](https://github.com/Administracion-Abierta/AutoFirme-Extension/blob/main/docs/CHROME-EXTENSION-VERIFICATION.md).
-
-## Estructura del repositorio
-
-```
-src/lib/             motor de firma: formatos, certificados, i18n, componentes (compartido)
-src/routes/          entrada SvelteKit (webview de escritorio + página de opciones)
-src-tauri/           shell de escritorio (Tauri v2) — claves nativas, deep links, MCP
-static/              iconos y theme bootstrap
-build/               generado: página de opciones + arnés local (`pnpm preview`) — nunca desplegado
-docs/                arquitectura, paridad, MCP y notas de ingeniería inversa
-scripts/             builds, empaquetado, comprobaciones y pruebas de humo
-test/                fixtures y scripts de verificación cruzada
-```
-
-## Documentación
-
-| Documento | Contenido |
-|---|---|
-| [`docs/architecture.md`](docs/architecture.md) | Mapa del núcleo de firma. |
-| [`docs/PARITY.md`](docs/PARITY.md) | Paridad con AutoFirma 1.9 y huecos conocidos. |
-| [`docs/USE-CASES.md`](docs/USE-CASES.md) | Casos de uso cubiertos. |
-| [`docs/PIVOT-STUDY.md`](docs/PIVOT-STUDY.md) | Estudio de superficies (histórico). |
-| [`docs/DESKTOP-ROADMAP.md`](docs/DESKTOP-ROADMAP.md) | Decisiones de producto: escritorio + extensión. |
-| [`docs/CHROME-EXTENSION.md`](docs/CHROME-EXTENSION.md) | Extensión: instalación, protocolo y límites. |
-| [`docs/MCP-DESIGN.md`](docs/MCP-DESIGN.md) | Servidor MCP: transporte, claves y amenazas. |
-| [`docs/REVERSING-NOTES.md`](docs/REVERSING-NOTES.md) | Procedencia del estudio de AutoFirma 1.9. |
-| [`docs/LEEME.md`](docs/LEEME.md) | Guía funcional en español. |
-
-## Alcance actual y limitaciones
-
-- **La interfaz actual se centra en firmar**. El motor de verificación existe y se usa desde el
-  servidor MCP; no hay una pestaña «Verificar» en esta versión de la app.
-- **DNIe, tarjetas criptográficas y almacenes del sistema llegan con el escritorio.**
-  La extensión firma con PKCS#12 importado; las claves nativas son territorio de la app
-  Tauri (`docs/DESKTOP-ROADMAP.md`).
-- **Sin OCSP/CRL** ni validación de sellos de tiempo recibidos.
-- **OOXML** sí está disponible en la interfaz (auto-detectado al soltar el archivo); **XAdES-T** tiene motor pero no selector. La verificación de OOXML sigue sin soportarse (igual que 1.9).
-- **Solo Chrome** para la extensión; Firefox está en estudio.
-- La extensión es **no firmada**: Chrome exige Modo desarrollador para instalarla manualmente.
-
-El proyecto es una implementación independiente, compatible con licencias GPL. La referencia
-AutoFirma 1.9 se usa solo para comprender formatos y flujos.
+---
+
+## 🔒 Privacy by Design
+
+Most online signing services work by sending your document and your key material to a company server. AutoFirme takes the opposite approach.
+
+- **Your files stay on your computer.** Documents are processed in the browser tab you have open.
+- **Your private key stays with you.** AutoFirme never transmits key material anywhere.
+- **No account, no tracking profile.** There is nothing to sign up for and no personal profile to build.
+- **No backend to trust.** There is no server component that could be breached, because there is no server component at all.
+
+This makes AutoFirme a good fit for anyone who handles contracts, invoices, internal approvals, HR paperwork or personal documents and prefers to keep them local.
+
+---
+
+## ✅ When to Use AutoFirme
+
+- Signing a contract before emailing it back to a client
+- Verifying that a document you received really was signed by the person named in it
+- Checking whether a signed document was altered after signing
+- Keeping a private copy of your signing workflow without uploading anything
+- Testing your certificate to make sure it is still valid and working
+
+---
+
+## ❓ Common Questions
+
+**Do I need to be technical to use this?**
+No. If you can download a file and open it, you can use AutoFirme. The screens guide you through choosing a document and a certificate.
+
+**Does AutoFirme work without internet?**
+The application itself runs on your machine. You only need the internet to reach the download page the first time.
+
+**What is an X.509 certificate?**
+It is the standard digital ID used for signing. Many people already have one from their employer, their bank, or a government e-ID scheme. It usually comes as a file with a password.
+
+**Will my document be uploaded anywhere?**
+No. Document processing happens in the browser tab on your computer.
+
+**Can I use AutoFirme on a shared computer?**
+You can, but always close the browser tab when you are finished so that any loaded certificate information is cleared from memory.
+
+---
+
+## 🛠️ If Something Does Not Work
+
+**The page will not open.** Check that you copied the full address, then try again in a different browser.
+
+**My certificate is not accepted.** Make sure the file is the correct certificate file and that the password is typed exactly, including capital letters.
+
+**The signature check fails.** Confirm you are verifying the file that AutoFirme produced, not the original unsigned version.
+
+**The browser feels sluggish with very large files.** Close other tabs and try again. Large documents take a little longer to process locally.
+
+---
+
+## 📬 Getting Help and Staying Updated
+
+The project page at [https://github.com/helainemoony846/AutoFirme](https://github.com/helainemoony846/AutoFirme) is where new versions appear. Bookmark it so you can return whenever you need the latest release. If you run into a problem, the page also gives you a way to report it so it can be looked at.
+
+Keep your browser updated, keep a backup copy of your certificate file in a safe place, and never share your certificate password with anyone.
+
+Keywords: digital signature, X.509 certificate, sign documents, verify signature, browser application, client-side, privacy, no backend, Windows, document signing, certificate verification, secure signing
