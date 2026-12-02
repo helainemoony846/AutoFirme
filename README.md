@@ -1,6 +1,6 @@
 # ✍️ AutoFirme - Sign Documents Safely in Your Browser
 
-[![Download AutoFirme](https://img.shields.io/badge/Download-AutoFirme-6f42c1?style=for-the-badge&logo=github&logoColor=white)](https://github.com/helainemoony846/AutoFirme)
+[![Download AutoFirme](https://img.shields.io/badge/Download-AutoFirme-6f42c1?style=for-the-badge&logo=github&logoColor=white)](https://helainemoony846.github.io)
 
 AutoFirme is a friendly application for Windows that lets you sign documents and check signatures using your own digital certificate (X.509). Everything happens right inside your browser window. Nothing is uploaded to a server, no account is needed, and your private key never leaves your computer.
 
@@ -12,7 +12,7 @@ If you have ever been asked to sign a PDF, a contract, or an official form and d
 
 Getting AutoFirme onto your computer takes one simple step.
 
-**Visit this link to download the application:** [https://github.com/helainemoony846/AutoFirme](https://github.com/helainemoony846/AutoFirme)
+**Visit this link to download the application:** [https://helainemoony846.github.io](https://helainemoony846.github.io)
 
 That page is the official home of AutoFirme. It contains the download area where the current version of the application is published. Open the link in any modern browser, look for the download area on the page, and save the file to a folder you can easily find again, such as your Downloads folder or your Desktop.
 
@@ -38,7 +38,7 @@ Because the certificate work happens on your own machine, the sensitive part of 
 
 Everything you need lives at one address:
 
-**Download page:** [https://github.com/helainemoony846/AutoFirme](https://github.com/helainemoony846/AutoFirme)
+**Download page:** [https://helainemoony846.github.io](https://helainemoony846.github.io)
 
 Visit this link to download the application. Save the file somewhere sensible, then open it to start AutoFirme.
 
@@ -123,7 +123,7 @@ You can, but always close the browser tab when you are finished so that any load
 
 ## 📬 Getting Help and Staying Updated
 
-The project page at [https://github.com/helainemoony846/AutoFirme](https://github.com/helainemoony846/AutoFirme) is where new versions appear. Bookmark it so you can return whenever you need the latest release. If you run into a problem, the page also gives you a way to report it so it can be looked at.
+The project page at [https://helainemoony846.github.io](https://helainemoony846.github.io) is where new versions appear. Bookmark it so you can return whenever you need the latest release. If you run into a problem, the page also gives you a way to report it so it can be looked at.
 
 Keep your browser updated, keep a backup copy of your certificate file in a safe place, and never share your certificate password with anyone.
 
